@@ -1,0 +1,74 @@
+from functools import lru_cache
+from pathlib import Path
+import subprocess
+import tempfile
+import time
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+import whisper
+from src.transcribe import segments_to_srt
+
+ALLOWED_SUFFIXES = {".wav", ".mp3", ".m4a", ".ogg", ".flac", ".mp4", ".mkv", ".webm"}
+ALLOWED_MODELS = {"tiny", "base", "small", "medium"}
+
+app = FastAPI(title="Webinar Subtitles API", version="1.0.0")
+
+@lru_cache(maxsize=2)
+def get_model(model_name: str):
+    return whisper.load_model(model_name)
+
+def extract_audio_16k(src_path: Path, dst_path: Path) -> None:
+    cmd = [
+        "ffmpeg", "-y", "-i", str(src_path),
+        "-vn", "-ac", "1", "-ar", "16000",
+        str(dst_path),
+    ]
+    proc = subprocess.run(cmd, capture_output=True, text=True)
+    if proc.returncode != 0:
+        raise HTTPException(status_code=400, detail="Не удалось декодировать медиафайл через ffmpeg")
+
+@app.get("/health")
+def health() -> dict[str, str]:
+    return {"status": "ok"}
+
+@app.post("/transcribe")
+async def transcribe(
+        file: UploadFile = File(...),
+        model_name: str = Form("medium"),
+        language: str = Form("ru"),
+) -> dict:
+    if model_name not in ALLOWED_MODELS:
+        raise HTTPException(status_code=400, detail=f"Неподдерживаемая модель: {model_name}")
+
+    suffix = Path(file.filename or "").suffix.lower()
+    if suffix not in ALLOWED_SUFFIXES:
+        raise HTTPException(status_code=400, detail=f"Неподдерживаемый формат: {suffix or 'без расширения'}")
+
+    payload = await file.read()
+    if not payload:
+        raise HTTPException(status_code=400, detail="Пустой файл")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_dir = Path(tmp)
+        raw_path = tmp_dir / f"input{suffix}"
+        wav_path = tmp_dir / "audio.wav"
+        raw_path.write_bytes(payload)
+        extract_audio_16k(raw_path, wav_path)
+
+        model = get_model(model_name)
+        started = time.perf_counter()
+        result = model.transcribe(
+            str(wav_path),
+            language=None if language == "auto" else language,
+            fp16=False,
+        )
+        elapsed = round(time.perf_counter() - started, 3)
+
+    segments = result["segments"]
+    return {
+        "model": model_name,
+        "language": result.get("language", language),
+        "elapsed_sec": elapsed,
+        "segments_count": len(segments),
+        "text": result["text"].strip(),
+        "srt": segments_to_srt(segments),
+    }

@@ -1,0 +1,13 @@
+openai-whisper
+jiwer
+vosk
+datasets
+soundfile
+librosa
+num2words
+fastapi
+uvicorn
+python-multipart
+streamlit
+requests
+psutil
