@@ -2,10 +2,11 @@
 .idea
 .venv/
 __pycache__/
-*.pyc
+models/
+logs/
 data/raw/
+archive_golos/raw_ru/
+*.pyc
 *.wav
 *.mp4
 *.mkv
-models/
-archive_golos/
