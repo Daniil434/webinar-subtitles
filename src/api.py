@@ -1,4 +1,6 @@
+from datetime import datetime, timezone
 from functools import lru_cache
+import json
 from pathlib import Path
 import subprocess
 import tempfile
@@ -9,6 +11,7 @@ from src.transcribe import segments_to_srt
 
 ALLOWED_SUFFIXES = {".wav", ".mp3", ".m4a", ".ogg", ".flac", ".mp4", ".mkv", ".webm"}
 ALLOWED_MODELS = {"tiny", "base", "small", "medium"}
+LOG_PATH = Path("logs/requests.jsonl")
 
 app = FastAPI(title="Webinar Subtitles API", version="1.0.0")
 
@@ -25,6 +28,11 @@ def extract_audio_16k(src_path: Path, dst_path: Path) -> None:
     proc = subprocess.run(cmd, capture_output=True, text=True)
     if proc.returncode != 0:
         raise HTTPException(status_code=400, detail="Не удалось декодировать медиафайл через ffmpeg")
+
+def write_request_log(record: dict) -> None:
+    LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
+    with LOG_PATH.open("a", encoding="utf-8") as f:
+        f.write(json.dumps(record, ensure_ascii=False) + "\n")
 
 @app.get("/health")
 def health() -> dict[str, str]:
@@ -64,11 +72,31 @@ async def transcribe(
         elapsed = round(time.perf_counter() - started, 3)
 
     segments = result["segments"]
-    return {
+    text = result["text"].strip()
+    avg_logprob = round(
+        sum(s.get("avg_logprob", 0.0) for s in segments) / len(segments), 3
+    ) if segments else None
+
+    response_data = {
         "model": model_name,
         "language": result.get("language", language),
         "elapsed_sec": elapsed,
         "segments_count": len(segments),
-        "text": result["text"].strip(),
+        "avg_logprob": avg_logprob,
+        "text": text,
         "srt": segments_to_srt(segments),
     }
+
+    write_request_log(
+        {
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "filename": file.filename,
+            "model": model_name,
+            "language": response_data["language"],
+            "elapsed_sec": elapsed,
+            "segments_count": len(segments),
+            "avg_logprob": avg_logprob,
+            "text_length": len(text),
+        }
+    )
+    return response_data

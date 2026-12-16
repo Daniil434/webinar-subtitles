@@ -1,5 +1,6 @@
 import os
 import requests
+import math
 import streamlit as st
 
 API_URL = os.getenv("API_URL", "http://127.0.0.1:8000")
@@ -34,8 +35,11 @@ if st.button("Сгенерировать субтитры"):
                     st.error(f"Ошибка ({resp.status_code}): {detail}")
                 else:
                     data = resp.json()
+                    conf = data.get("avg_logprob")
+                    conf_pct = round(math.exp(conf) * 100, 1) if conf is not None else None
+                    conf_str = f" | Уверенность модели: {conf_pct}%" if conf_pct is not None else ""
                     st.success(
-                        f"Готово за {data['elapsed_sec']} с | сегментов: {data['segments_count']}"
+                        f"Готово за {data['elapsed_sec']} с | сегментов: {data['segments_count']}{conf_str}"
                     )
                     st.text_area("Распознанный текст", data["text"], height=180)
                     st.code(data["srt"], language="text")
