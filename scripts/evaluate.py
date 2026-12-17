@@ -1,3 +1,5 @@
+"""Скрипт сравнительной оценки моделей Whisper и Vosk (WER, CER, RTF, RAM и подгруппы длин)."""
+
 import argparse
 import json
 from pathlib import Path
@@ -14,6 +16,7 @@ VOSK_DIR = Path("models/vosk-model-small-ru-0.22")
 
 
 def normalize_text(text: str) -> str:
+    """Приводит текст к единому виду: нижний регистр, замена «ё», числа прописью, без пунктуации."""
     text = text.lower().replace("ё", "е")
     text = re.sub(
         r"\b\d+\b",
@@ -25,6 +28,7 @@ def normalize_text(text: str) -> str:
 
 
 def evaluate_rows(rows: list[dict], predict_fn) -> dict:
+    """Вычисляет WER, CER, RTF, пиковую RAM и WER по подгруппам длительности на наборе записей."""
     process = psutil.Process(os.getpid())
     refs, hyps = [], []
     total_audio, total_infer = 0.0, 0.0
@@ -73,6 +77,7 @@ def evaluate_rows(rows: list[dict], predict_fn) -> dict:
 
 
 def main() -> None:
+    """Запускает оценку baseline и выбранной модели Whisper и сохраняет JSON-отчёт."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--split", choices=("val", "test"), default="val")
     parser.add_argument("--whisper-model", default="base")

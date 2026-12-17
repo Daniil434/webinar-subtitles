@@ -1,3 +1,5 @@
+"""Модуль базового решения (baseline) для распознавания русской речи на базе Vosk."""
+
 import json
 from pathlib import Path
 import time
@@ -8,10 +10,15 @@ SetLogLevel(-1)
 
 
 def load_vosk_model(model_dir: Path) -> Model:
+    """Загружает локальную акустическую и языковую модель Vosk из указанной директории."""
     return Model(str(model_dir))
 
 
 def transcribe_vosk(audio_path: Path, model: Model) -> tuple[str, float]:
+    """
+    Выполняет потоковое распознавание монофонического WAV-файла 16 кГц моделью Vosk.
+    Возвращает кортеж из распознанного текста и времени обработки в секундах.
+    """
     started = time.perf_counter()
     parts: list[str] = []
     with wave.open(str(audio_path), "rb") as wf:

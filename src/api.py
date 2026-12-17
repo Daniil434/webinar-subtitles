@@ -1,3 +1,5 @@
+"""REST API сервис автоматической генерации субтитров на базе FastAPI и OpenAI Whisper."""
+
 from datetime import datetime, timezone
 from functools import lru_cache
 import json
@@ -17,9 +19,11 @@ app = FastAPI(title="Webinar Subtitles API", version="1.0.0")
 
 @lru_cache(maxsize=2)
 def get_model(model_name: str):
+    """Загружает веса модели Whisper и кэширует до двух конфигураций в оперативной памяти."""
     return whisper.load_model(model_name)
 
 def extract_audio_16k(src_path: Path, dst_path: Path) -> None:
+    """Извлекает аудиодорожку из медиафайла и приводит её к формату WAV 16 кГц моно."""
     cmd = [
         "ffmpeg", "-y", "-i", str(src_path),
         "-vn", "-ac", "1", "-ar", "16000",
@@ -30,12 +34,14 @@ def extract_audio_16k(src_path: Path, dst_path: Path) -> None:
         raise HTTPException(status_code=400, detail="Не удалось декодировать медиафайл через ffmpeg")
 
 def write_request_log(record: dict) -> None:
+    """Записывает телеметрию обработанного запроса в журнал формата JSON Lines."""
     LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
     with LOG_PATH.open("a", encoding="utf-8") as f:
         f.write(json.dumps(record, ensure_ascii=False) + "\n")
 
 @app.get("/health")
 def health() -> dict[str, str]:
+    """Эндпоинт проверки работоспособности сервиса (health check)."""
     return {"status": "ok"}
 
 @app.post("/transcribe")
@@ -44,6 +50,7 @@ async def transcribe(
         model_name: str = Form("medium"),
         language: str = Form("ru"),
 ) -> dict:
+    """Принимает медиафайл, выполняет транскрибацию и возвращает текст с разметкой .srt."""
     if model_name not in ALLOWED_MODELS:
         raise HTTPException(status_code=400, detail=f"Неподдерживаемая модель: {model_name}")
 

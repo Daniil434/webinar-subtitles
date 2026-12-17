@@ -1,3 +1,5 @@
+"""Графический веб-интерфейс пользователя на базе Streamlit для генерации субтитров."""
+
 import os
 import requests
 import math
