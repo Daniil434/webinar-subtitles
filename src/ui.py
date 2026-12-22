@@ -14,7 +14,11 @@ uploaded = st.file_uploader(
     "Загрузите аудио или видео",
     type=["wav", "mp3", "m4a", "ogg", "flac", "mp4", "mkv", "webm"],
 )
-model_name = st.selectbox("Модель Whisper", ["medium", "small", "base", "tiny"], index=0)
+model_name = st.selectbox(
+    "Модель распознавания",
+    ["medium", "small", "base", "tiny", "vosk"],
+    index=0,
+)
 language = st.selectbox("Язык", ["ru", "en", "auto"], index=0)
 
 if st.button("Сгенерировать субтитры"):
